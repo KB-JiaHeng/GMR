@@ -9,7 +9,7 @@ In our ik config such as `smplx_to_g1.json`, you might find following params. I 
             [
                 0.0, # x offset added to human body "pelvis" x
                 0.0, # y offset added to human body "pelvis" y
-                0.0 # z offset added to human body "pelvis" z
+                0.0 # z offset added to human body >"pelvis" z
             ],
             [
                 # the rotation (represented as quaternion) applied to human body "pelvis". the order follows scalar first (wxyz)

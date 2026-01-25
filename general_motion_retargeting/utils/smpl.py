@@ -44,6 +44,8 @@ def load_smplx_file(smplx_file, smplx_body_model_path):
     else:
         human_height = 1.66 + 0.1 * smplx_data["betas"][0, 0]
     
+    human_height = 1.8
+    
     return smplx_data, body_model, smplx_output, human_height
 
 
