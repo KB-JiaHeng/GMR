@@ -174,6 +174,25 @@ class GeneralMotionRetargeting:
         # Update the task targets
         self.update_targets(human_data, offset_to_ground)
 
+        # Fix ±180° boundary issue: if target pelvis yaw is far from current robot yaw,
+        # pre-rotate robot root to avoid IK choosing wrong rotation direction.
+        # See docs/gvhmr_yaw_correction.md for details.
+        target_pelvis_quat = self.scaled_human_data[self.human_root_name][1]  # wxyz
+        target_yaw = R.from_quat(target_pelvis_quat, scalar_first=True).as_euler('xyz')[2]  # radians
+        current_root_quat = self.configuration.data.qpos[3:7]  # wxyz
+        current_yaw = R.from_quat(current_root_quat[[1,2,3,0]]).as_euler('xyz')[2]  # radians
+        yaw_diff = target_yaw - current_yaw
+        # Normalize to [-pi, pi]
+        while yaw_diff > np.pi:
+            yaw_diff -= 2 * np.pi
+        while yaw_diff < -np.pi:
+            yaw_diff += 2 * np.pi
+        # If yaw difference > 90°, pre-rotate robot root to target yaw
+        if abs(yaw_diff) > np.pi / 2:
+            new_root_rot = R.from_euler('xyz', [0, 0, target_yaw])
+            new_root_quat = new_root_rot.as_quat()  # xyzw
+            self.configuration.data.qpos[3:7] = new_root_quat[[3,0,1,2]]  # convert to wxyz
+
         if self.use_ik_match_table1:
             # Solve the IK problem
             curr_error = self.error1()

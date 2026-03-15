@@ -44,7 +44,7 @@ def load_smplx_file(smplx_file, smplx_body_model_path):
     else:
         human_height = 1.66 + 0.1 * smplx_data["betas"][0, 0]
     
-    human_height = 1.8
+    human_height = 1.66
     
     return smplx_data, body_model, smplx_output, human_height
 
@@ -264,6 +264,8 @@ def get_smplx_data_offline_fast(smplx_data, body_model, smplx_output, tgt_fps=30
 
 def get_gvhmr_data_offline_fast(smplx_data, body_model, smplx_output, tgt_fps=30):
     """
+    Convert GVHMR output to per-frame joint data for motion retargeting.
+
     Must return a dictionary with the following structure:
     {
         "Hips": (position, orientation),
@@ -351,7 +353,7 @@ def get_gvhmr_data_offline_fast(smplx_data, body_model, smplx_output, tgt_fps=30
 
         smplx_data_frames.append(result)
         
-    # add correct rotations
+        
     rotation_matrix = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]])
     rotation_quat = R.from_matrix(rotation_matrix).as_quat(scalar_first=True)
     for result in smplx_data_frames:

@@ -11,7 +11,8 @@ sys.path.insert(0, str(GMR_ROOT))
 from general_motion_retargeting.kinematics_model import KinematicsModel
 
 
-HDMI_BODY_NAMES = [
+HDMI_BODY_NAMES = {
+    "g1": [
     "pelvis",
     "left_hip_pitch_link",
     "left_hip_roll_link",
@@ -40,11 +41,43 @@ HDMI_BODY_NAMES = [
     "right_wrist_roll_link",
     "right_wrist_pitch_link",
     "right_wrist_yaw_link",
-]
+    ],
+    "pm01":[
+        "LINK_BASE",
+        "LINK_HIP_PITCH_L",
+        "LINK_HIP_ROLL_L",
+        "LINK_HIP_YAW_L",
+        "LINK_KNEE_PITCH_L",
+        "LINK_ANKLE_PITCH_L",
+        "LINK_ANKLE_ROLL_L",
+        "LINK_HIP_PITCH_R",
+        "LINK_HIP_ROLL_R",
+        "LINK_HIP_YAW_R",
+        "LINK_KNEE_PITCH_R",
+        "LINK_ANKLE_PITCH_R",
+        "LINK_ANKLE_ROLL_R",
+        "LINK_TORSO_YAW",
+        "LINK_SHOULDER_PITCH_L",
+        "LINK_SHOULDER_ROLL_L",
+        "LINK_SHOULDER_YAW_L",
+        "LINK_ELBOW_PITCH_L",
+        "LINK_ELBOW_YAW_L",
+        "LINK_SHOULDER_PITCH_R",
+        "LINK_SHOULDER_ROLL_R",
+        "LINK_SHOULDER_YAW_R",
+        "LINK_ELBOW_PITCH_R",
+        "LINK_ELBOW_YAW_R",
+        "LINK_HEAD_YAW",
+    ]
+}
 
-# G1 机器人 XML 模型路径
-G1_XML_PATH = GMR_ROOT / "assets" / "unitree_g1" / "g1_mocap_29dof.xml"
+from rich import print
+print(f"GMR ROOT {GMR_ROOT}")
 
+ROBOT_XML_PATHS = {
+    "g1": GMR_ROOT / "assets" / "unitree_g1" / "g1_mocap_29dof.xml",
+    "pm01": GMR_ROOT / "assets" / "engineai_pm01" / "serial_pm_v2_expanded.xml",
+}
 
 def _finite_diff_first_order(arr, dt):
     """Simple first-order/central finite difference along time axis."""
@@ -88,7 +121,7 @@ def _angular_velocity_from_quat(quat, dt):
     return ang_vel
 
 
-def compute_body_poses_from_qpos(root_pos, root_rot, dof_pos, xml_path, device="cpu"):
+def compute_body_poses_from_qpos(root_pos, root_rot, dof_pos, xml_path, device="cuda"):
     """
     使用 forward kinematics 计算所有 body 的世界坐标位置和旋转。
 
@@ -96,7 +129,7 @@ def compute_body_poses_from_qpos(root_pos, root_rot, dof_pos, xml_path, device="
         root_pos: [T, 3] pelvis 位置
         root_rot: [T, 4] pelvis 旋转 (xyzw 格式)
         dof_pos: [T, num_joints] 关节角度
-        xml_path: G1 机器人 XML 模型路径
+        xml_path: G1/PM01 机器人 XML 模型路径
         device: "cpu" 或 "cuda"
 
     Returns:
@@ -145,13 +178,14 @@ def filter_and_reorder_bodies(body_pos, body_quat, gmr_body_names, target_body_n
 
 
 if __name__ == "__main__":
-    root_dir = "/home/sihengzhao/research/GMR/output/gvhmr"
-    save_dir = "/home/sihengzhao/research/HDMI/mydata_v1"
+    root_dir = "/home/sihengzhao/research/GMR/output/gvhmr/siheng_dual_box2"
+    save_dir = "/home/sihengzhao/research/HDMI-Multi/test_data/dual_box"
+    robot_names = ["g1", "pm01"]
     os.makedirs(save_dir, exist_ok=True)
 
     pkl_files = [f for f in os.listdir(root_dir) if f.endswith(".pkl")]
 
-    for name in pkl_files:
+    for idx, name in enumerate(pkl_files):
         print(f"Processing {name}...")
         with open(os.path.join(root_dir, name), "rb") as f:
             motion_data = pickle.load(f)
@@ -170,15 +204,15 @@ if __name__ == "__main__":
 
         # 使用 FK 计算所有 body 位置和旋转
         body_pos_w, body_quat_w, gmr_body_names = compute_body_poses_from_qpos(
-            root_pos, root_rot, dof_pos, G1_XML_PATH
+            root_pos, root_rot, dof_pos, ROBOT_XML_PATHS[robot_names[idx]]
         )
         print(f"  GMR bodies: {len(gmr_body_names)}")
 
         # 过滤和重排序 body 以匹配 HDMI 格式
         body_pos_w, body_quat_w = filter_and_reorder_bodies(
-            body_pos_w, body_quat_w, gmr_body_names, HDMI_BODY_NAMES
+            body_pos_w, body_quat_w, gmr_body_names, HDMI_BODY_NAMES[robot_names[idx]]
         )
-        print(f"  HDMI bodies: {len(HDMI_BODY_NAMES)}")
+        print(f" For Robot {robot_names[idx]}: HDMI bodies: {len(HDMI_BODY_NAMES[robot_names[idx]])}")
 
         # 计算速度（使用有限差分）
         body_lin_vel_w = _finite_diff_first_order(body_pos_w, dt)
